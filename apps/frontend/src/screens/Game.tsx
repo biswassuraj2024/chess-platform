@@ -11,7 +11,6 @@ import MovesTable from '../components/MovesTable';
 import { useUser } from '@repo/store/useUser';
 import { UserAvatar } from '../components/UserAvatar';
 
-// TODO: Move together, there's code repetition here
 export const INIT_GAME = 'init_game';
 export const MOVE = 'move';
 export const OPPONENT_DISCONNECTED = 'opponent_disconnected';
@@ -32,6 +31,10 @@ export enum Result {
 export interface GameResult {
   result: Result;
   by: string;
+  whitePlayerRating?: number;
+  blackPlayerRating?: number;
+  whiteRatingChange?: number;
+  blackRatingChange?: number;
 }
 
 const GAME_TIME_MS = 10 * 60 * 1000;
@@ -62,7 +65,7 @@ export const Game = () => {
   const user = useUser();
 
   const navigate = useNavigate();
-  // Todo move to store/context
+  
   const [chess, _setChess] = useState(new Chess());
   const [board, setBoard] = useState(chess.board());
   const [added, setAdded] = useState(false);
@@ -150,6 +153,10 @@ export const Game = () => {
           setResult({
             result: message.payload.result,
             by: wonBy,
+            whitePlayerRating: message.payload.whitePlayerRating,
+            blackPlayerRating: message.payload.blackPlayerRating,
+            whiteRatingChange: message.payload.whiteRatingChange,
+            blackRatingChange: message.payload.blackRatingChange,
           });
           chess.reset();
           setStarted(false);

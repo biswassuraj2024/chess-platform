@@ -9,6 +9,32 @@ interface ModalProps {
   gameResult: GameResult;
 }
 
+const RatingBadge = ({
+  rating,
+  change,
+}: {
+  rating?: number;
+  change?: number;
+}) => {
+  if (rating === undefined || change === undefined) return null;
+
+  const newRating = rating + change;
+  const isPositive = change >= 0;
+  const changeColor = isPositive ? 'text-green-400' : 'text-red-400';
+  const sign = isPositive ? '+' : '';
+
+  return (
+    <div className="flex flex-col items-center mt-1">
+      <div className="text-gray-300 text-xs">
+        {rating} → {newRating}
+      </div>
+      <div className={`text-sm font-bold ${changeColor}`}>
+        {sign}{change}
+      </div>
+    </div>
+  );
+};
+
 const GameEndModal: React.FC<ModalProps> = ({
   blackPlayer,
   whitePlayer,
@@ -24,10 +50,14 @@ const GameEndModal: React.FC<ModalProps> = ({
     player,
     gameResult,
     isWhite,
+    rating,
+    ratingChange,
   }: {
     player?: { id: string; name: string };
     gameResult: Result;
     isWhite: boolean;
+    rating?: number;
+    ratingChange?: number;
   }) => {
     const imageSrc = isWhite ? WhiteKing : BlackKing;
     const borderColor =
@@ -49,6 +79,7 @@ const GameEndModal: React.FC<ModalProps> = ({
             {getPlayerName(player)}
           </p>
         </div>
+        <RatingBadge rating={rating} change={ratingChange} />
       </div>
     );
   };
@@ -84,9 +115,21 @@ const GameEndModal: React.FC<ModalProps> = ({
                 <p className="text-xl text-white text-center">by {gameResult.by}</p>
               </div>
               <div className="flex flex-row justify-between items-center bg-gray-700 rounded-lg px-4 py-6">
-                <PlayerDisplay isWhite={true} player={whitePlayer} gameResult={gameResult.result} />
+                <PlayerDisplay
+                  isWhite={true}
+                  player={whitePlayer}
+                  gameResult={gameResult.result}
+                  rating={gameResult.whitePlayerRating}
+                  ratingChange={gameResult.whiteRatingChange}
+                />
                 <div className="text-white text-2xl font-bold">vs</div>
-                <PlayerDisplay isWhite={false} player={blackPlayer} gameResult={gameResult.result} />
+                <PlayerDisplay
+                  isWhite={false}
+                  player={blackPlayer}
+                  gameResult={gameResult.result}
+                  rating={gameResult.blackPlayerRating}
+                  ratingChange={gameResult.blackRatingChange}
+                />
               </div>
             </div>
             <div className="px-6 py-4 bg-gray-900 text-right rounded-b-lg">
@@ -105,3 +148,4 @@ const GameEndModal: React.FC<ModalProps> = ({
 };
 
 export default GameEndModal;
+

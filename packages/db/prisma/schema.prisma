@@ -40,6 +40,11 @@ model Game {
   opening       String?
   event         String?
 
+  whitePlayerRating  Int?
+  blackPlayerRating  Int?
+  whiteRatingChange  Int?
+  blackRatingChange  Int?
+
   @@index([status, result])
 }
 

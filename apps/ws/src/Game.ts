@@ -7,6 +7,8 @@ import {
 import { db } from './db';
 import { randomUUID } from 'crypto';
 import { socketManager, User } from './SocketManager';
+import { AuthProvider } from '@prisma/client';
+import { computeEloUpdate } from './elo';
 
 type GAME_STATUS = 'IN_PROGRESS' | 'COMPLETED' | 'ABANDONED' | 'TIME_UP' | 'PLAYER_EXIT';
 type GAME_RESULT = "WHITE_WINS" | "BLACK_WINS" | "DRAW";
@@ -323,24 +325,52 @@ export class Game {
   }
 
   async endGame(status: GAME_STATUS, result: GAME_RESULT) {
-    const updatedGame = await db.game.update({
-      data: {
-        status,
-        result: result,
-      },
-      where: {
-        id: this.gameId,
-      },
-      include: {
-        moves: {
-          orderBy: {
-            moveNumber: 'asc',
-          },
+    // Fetch both players' current ratings
+    const [whitePlayer, blackPlayer] = await Promise.all([
+      db.user.findUniqueOrThrow({ where: { id: this.player1UserId } }),
+      db.user.findUniqueOrThrow({ where: { id: this.player2UserId ?? '' } }),
+    ]);
+
+    const whiteRating = whitePlayer.rating;
+    const blackRating = blackPlayer.rating;
+
+    // Compute Elo rating changes
+    const eloUpdate = computeEloUpdate(whiteRating, blackRating, result);
+
+    // Atomically update game record + both player ratings
+    const [updatedGame] = await db.$transaction([
+      db.game.update({
+        data: {
+          status,
+          result: result,
+          endAt: new Date(Date.now()),
+          whitePlayerRating: whiteRating,
+          blackPlayerRating: blackRating,
+          whiteRatingChange: eloUpdate.whiteRatingChange,
+          blackRatingChange: eloUpdate.blackRatingChange,
         },
-        blackPlayer: true,
-        whitePlayer: true,
-      }
-    });
+        where: {
+          id: this.gameId,
+        },
+        include: {
+          moves: {
+            orderBy: {
+              moveNumber: 'asc',
+            },
+          },
+          blackPlayer: true,
+          whitePlayer: true,
+        },
+      }),
+      db.user.update({
+        where: { id: this.player1UserId },
+        data: { rating: eloUpdate.newWhiteRating },
+      }),
+      db.user.update({
+        where: { id: this.player2UserId ?? '' },
+        data: { rating: eloUpdate.newBlackRating },
+      }),
+    ]);
 
     socketManager.broadcast(
       this.gameId,
@@ -358,6 +388,10 @@ export class Game {
             id: updatedGame.whitePlayer.id,
             name: updatedGame.whitePlayer.name,
           },
+          whitePlayerRating: whiteRating,
+          blackPlayerRating: blackRating,
+          whiteRatingChange: eloUpdate.whiteRatingChange,
+          blackRatingChange: eloUpdate.blackRatingChange,
         },
       }),
     );
